@@ -30,7 +30,6 @@ export function autoSchedule(options = {}) {
 
   const mode = this.el.autoMode?.value || "balanced";
   const priorityGuards = this.getPriorityGuardSet();
-  const weeklyOnLeave = this.buildWeeklyOnLeaveSet(this.el.startDate.value);
   const allEmployees = this.allEmployeeNames().map((n) => this.canonicalName(n));
   const I = this.C.SHIFT_INDEX;
   const minGap = Number(this.C.RULES.MIN_REST_HOURS ?? 8);
@@ -48,11 +47,6 @@ export function autoSchedule(options = {}) {
     assignmentsByName[name] = [];
   });
 
-  const isOnLeaveThisWeek = (name) => {
-    const clean = this.canonicalName(name);
-    return weeklyOnLeave.has(clean) || weeklyOnLeave.has(clean.replace(/\s+/g, "_"));
-  };
-
   // Hard days first, but rest checks use absolute dayIdx/shiftIdx (not fill order).
   const autoDayOrder = ["יום שישי", "יום שבת", "יום ראשון", "יום שני", "יום שלישי", "יום רביעי", "יום חמישי"];
   const dayOrderIndices = autoDayOrder.map((name) => parsed.days.indexOf(name)).filter((index) => index !== -1);
@@ -60,7 +54,7 @@ export function autoSchedule(options = {}) {
   parsed.data.forEach((row, shiftIdx) => {
     dayOrderIndices.forEach((dayIdx) => {
       const available = this.uniqueCanonicalNames(this.splitCellNames(row[dayIdx] || ""))
-        .filter((name) => name && !isOnLeaveThisWeek(name));
+        .filter((name) => name);
       availabilityMap[dayIdx] ||= {};
       availabilityMap[dayIdx][shiftIdx] = new Set(available);
       available.forEach((name) => {
@@ -93,7 +87,6 @@ export function autoSchedule(options = {}) {
 
   const isLegalAssignment = (name, dayIdx, shiftIdx) => {
     const clean = this.canonicalName(name);
-    if (isOnLeaveThisWeek(clean)) return false;
     if (newSchedule[shiftIdx][dayIdx].some((assigned) => this.canonicalName(assigned) === clean)) return false;
     // Auto: at most one shift per person per day. Manual edits may still add a second.
     if (alreadyAssignedThatDay(clean, dayIdx)) return false;

@@ -14,7 +14,7 @@ import {
 } from "./core/constants.js";
 import { APP_VERSION } from "./core/version.js";
 import { createStore } from "./core/store.js";
-import { makeSnapshot, applySnapshot, persistFullState, restoreFullState } from "./core/state-sync.js";
+import { makeSnapshot, applySnapshot, persistFullState, restoreFullState, purgeLegacyVacations } from "./core/state-sync.js";
 import { normalizeKey, splitCellNames, escapeHtml, aggressiveClean, formatDayHeaderLabel } from "./utils/text.js";
 import { getWeekStartSetting, computeExpectedDays, initializeData, computeUpcomingWeekStartIso, getHebDayNameFromIso, updateStartDateLabelBySetting, getDatesForWeek, getIsoDatesForWeek } from "./utils/dates.js";
 import { allEmployeeNames, getScheduledEmployeeNames, nameToColorClass, injectPersonNameStyles, canonicalName, uniqueCanonicalNames, validateNameAliases } from "./utils/names.js";
@@ -28,7 +28,6 @@ import { renderFairnessPanel } from "./ui/fairness-panel.js";
 import { renderSummaryBar, renderCellBadges, renderTimeSlotCell, renderScheduleHeader, renderScheduleRow, renderExceptionsTable, renderSummaryTable, renderMainScheduleTable, renderScheduleView } from "./ui/schedule-view.js";
 import { updateHighlights, updateSearchHighlights, focusSearchMatch, navigateSearch } from "./features/search.js";
 import { getShiftReqStorageKey, loadShiftRequirements, saveShiftRequirements, getRequiredPerShift, buildShiftReqPanel } from "./features/shift-requirements.js";
-import { getVacationStorageKey, loadVacationsMap, saveVacationsMap, isOnVacation, buildWeeklyOnLeaveSet, buildVacationsPanel } from "./features/vacations.js";
 import { pushUndoSnapshot, updateUndoRedoButtons, undo, redo } from "./features/undo-redo.js";
 import {
   fetchFromGoogleSheet,
@@ -83,6 +82,7 @@ const App = {
   applySnapshot,
   persistFullState,
   restoreFullState,
+  purgeLegacyVacations,
   normalizeKey,
   formatDayHeaderLabel,
   splitCellNames,
@@ -140,12 +140,6 @@ const App = {
   saveShiftRequirements,
   getRequiredPerShift,
   buildShiftReqPanel,
-  getVacationStorageKey,
-  loadVacationsMap,
-  saveVacationsMap,
-  isOnVacation,
-  buildWeeklyOnLeaveSet,
-  buildVacationsPanel,
   pushUndoSnapshot,
   updateUndoRedoButtons,
   undo,
@@ -179,7 +173,7 @@ const App = {
       this.ExcelGrid.init();
       this.renderGuardButtons();
       this.buildShiftReqPanel();
-      this.buildVacationsPanel();
+      this.purgeLegacyVacations();
       try {
         this.restoreFullState();
       } catch (err) {
@@ -289,19 +283,16 @@ const App = {
     const names = this.splitCellNames(raw);
     const dayName = cell.getAttribute("data-day") || "";
     const timeLabel = cell.getAttribute("data-time") || fallbackTime;
-    const dayIndex = this.state.expectedDays.indexOf(dayName);
-    const dayIso = dayIndex >= 0 ? this.getIsoDatesForWeek(this.el.startDate.value)[dayIndex] : "";
-    cell.innerHTML = this.renderPersonBubbles(names, dayName, timeLabel, dayIso);
+    cell.innerHTML = this.renderPersonBubbles(names, dayName, timeLabel);
   },
 
-  renderPersonBubbles(names, dayLabel, timeLabel, dayIso) {
+  renderPersonBubbles(names, dayLabel, timeLabel) {
     return (names || []).map((rawName) => {
       const clean = this.normalizeKey(rawName);
       const classes = ["person"];
       const colorClass = this.nameToColorClass(clean);
       if (colorClass) classes.push(colorClass);
       else classes.push("unknown-name");
-      if (dayIso && this.isOnVacation(clean, dayIso)) classes.push("on-leave");
       if ([...clean].length >= 5) classes.push("person-multiline");
       const title = `${this.escapeHtml(clean)} - ${this.escapeHtml(dayLabel)}, ${this.escapeHtml(timeLabel)}`;
       return `<span class="${classes.join(" ")}" title="${title}" role="button" tabindex="0" aria-label="${title}">${this.escapeHtml(clean)}</span>`;

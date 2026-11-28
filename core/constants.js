@@ -6,7 +6,6 @@ export const STORAGE_KEYS = {
   WEEK_START: "weekStart",
   SHEET_URL: "googleSheetUrl",
   SHIFT_REQ_SCOPE_WEEK: "shiftReqScopeWeek",
-  LEAVE_SCOPE_WEEK: "leaveScopeWeek",
   FULL_STATE: "shift_scheduler_full_state_v5",
 };
 

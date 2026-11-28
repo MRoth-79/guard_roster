@@ -14,7 +14,6 @@ export function renderCellBadges(day, slot, names, required, dayIso, cellFlags) 
   // Empty cells stay visually blank (still clickable/editable) — no "ריק" label.
   if (names.length && names.length < required) badges.push(`<span class="badge short">חסר</span>`);
   else if (names.length > required) badges.push(`<span class="badge extra">עודף</span>`);
-  if (names.some((name) => this.isOnVacation(name, dayIso))) badges.push(`<span class="badge leave">חופשה</span>`);
   const key = `${day}__${slot}`;
   return badges.length ? `<div class="cell-badges">${badges.join("")}</div>` : "";
 }
@@ -51,7 +50,7 @@ export function renderScheduleRow(row, rowIdx, days, isoDates, cellFlags) {
     const day = days[colIdx];
     const names = this.splitCellNames(cell || "");
     const weekendClass = day.includes("שישי") ? "friday-col" : day.includes("שבת") ? "saturday-col" : "";
-    const bubbles = this.renderPersonBubbles(names, day, slot, isoDates[colIdx]);
+    const bubbles = this.renderPersonBubbles(names, day, slot);
     const badges = this.renderCellBadges(day, slot, names, required, isoDates[colIdx], cellFlags);
     const reasons = this.getCellReasonParts(day, slot, names, required, isoDates[colIdx], cellFlags);
     const title = reasons.length ? this.escapeHtml(reasons.map((r) => `• ${r}`).join(" | ")) : "";

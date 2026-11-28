@@ -170,20 +170,11 @@ export function createExcelGrid(app) {
     validateCellElement(cell) {
       const values = app.splitCellNames(cell.innerText || "");
       const unknowns = values.filter((name) => !this.isKnownName(name));
-      const startDate = app.el.startDate.value;
-      let leaveNames = [];
-      if (startDate) {
-        const isoDays = app.getIsoDatesForWeek(startDate);
-        leaveNames = values.filter((name) => isoDays.some((iso) => app.isOnVacation(name, iso)));
-      }
-      cell.classList.remove("has-unknown", "on-leave-cell");
+      cell.classList.remove("has-unknown");
       cell.removeAttribute("title");
       if (unknowns.length) {
         cell.classList.add("has-unknown");
         cell.title = `שמות לא מזוהים: ${unknowns.join(", ")}`;
-      } else if (leaveNames.length) {
-        cell.classList.add("on-leave-cell");
-        cell.title = `בחופשה: ${leaveNames.join(", ")}`;
       }
     },
 

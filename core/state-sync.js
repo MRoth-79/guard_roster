@@ -86,6 +86,24 @@ export function applySnapshot(snapshot) {
   this.state.isRestoring = false;
 }
 
+// Legacy cleanup: the vacations feature was removed. Stale data from older versions
+// must never exclude a guard, so wipe it on every load. Idempotent and never throws.
+export function purgeLegacyVacations() {
+  try { localStorage.removeItem("vacations__global"); } catch {}
+  try { localStorage.removeItem("leaveScopeWeek"); } catch {}
+  try {
+    const key = this.C.STORAGE_KEYS.FULL_STATE;
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && "vacations" in parsed) {
+        delete parsed.vacations;
+        localStorage.setItem(key, JSON.stringify(parsed));
+      }
+    }
+  } catch {}
+}
+
 export function persistFullState() {
   if (this.state.isRestoring) return;
   try {

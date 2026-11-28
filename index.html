@@ -38,8 +38,6 @@
   --artifact-weekend-text:#9a3412;
   --artifact-unknown-bg:#fffbeb;
   --artifact-unknown-text:#92400e;
-  --artifact-leave-bg:#f1f5f9;
-  --artifact-leave-text:#64748b;
   --artifact-guard-bg:#ecfeff;
   --artifact-guard-text:#155e75;
   --artifact-guard-active-bg:#fef3c7;
@@ -160,7 +158,6 @@ table{width:100%;border-collapse:separate;border-spacing:0}
 .excel-grid td.cell{min-height:46px;outline:none;cursor:text;white-space:normal;word-break:break-word;transition:background .12s ease}
 .excel-grid td.cell:focus{background:var(--artifact-info-soft);color:#0c4a6e;box-shadow:inset 0 0 0 2px rgba(3,105,161,.28)}
 .excel-grid td.cell.has-unknown{background:var(--artifact-unknown-bg);color:var(--artifact-unknown-text)}
-.excel-grid td.cell.on-leave-cell{background:var(--artifact-leave-bg);color:var(--artifact-leave-text)}
 .guard-grid{display:grid;grid-template-columns:repeat(8,minmax(82px,1fr));gap:6px;align-items:start}
 .guard-btn{
   min-height:36px;border-radius:999px;border:2px solid var(--artifact-border-dark);
@@ -280,7 +277,6 @@ table{width:100%;border-collapse:separate;border-spacing:0}
 .badge.empty,.badge.short{background:var(--artifact-warning-soft);color:#8a3d08}
 .badge.extra{background:var(--artifact-info-soft);color:#12306b}
 .badge.rest{background:var(--artifact-danger-soft);color:#8f1f1f}
-.badge.leave{background:#eef2f7;color:#475569}
 .person{
   display:block;width:fit-content;max-width:100%;margin:6px auto;padding:10px 22px;border-radius:999px;
   text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
@@ -310,8 +306,6 @@ table{width:100%;border-collapse:separate;border-spacing:0}
 .person.search-match{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 3px rgba(255,255,255,.9),0 0 0 6px rgba(37,99,235,.32),0 10px 18px rgba(0,0,0,.2)}
 .person.search-current{transform:scale(1.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 3px rgba(255,255,255,.95),0 0 0 7px rgba(234,88,12,.4),0 12px 22px rgba(0,0,0,.25)}
 .person.unknown-name{background:var(--artifact-unknown-bg);color:var(--artifact-unknown-text);border:2px dashed var(--artifact-unknown-text);text-shadow:none}
-.person.on-leave{background:var(--artifact-leave-bg)!important;color:var(--artifact-leave-text)!important;border:2px dashed var(--artifact-leave-text)!important;text-decoration:line-through;text-shadow:none!important}
-.person.on-leave::after{content:" ⛱️"}
 .summary-table,.exceptions-table{
   width:min(1200px,100%);margin:24px auto;border-collapse:separate;border-spacing:0;
   background:var(--artifact-surface);border:3px solid #111;border-radius:12px;overflow:hidden;
@@ -454,7 +448,7 @@ table{width:100%;border-collapse:separate;border-spacing:0}
     (function () {
       var s = document.createElement("script");
       s.type = "module";
-      s.src = location.protocol === "file:" ? "./app.bundle.js" : "./main.js?v=20261007k";
+      s.src = location.protocol === "file:" ? "./app.bundle.js" : "./main.js?v=20261125a";
       s.addEventListener("error", function () {
         console.error("guard_roster boot failed");
         var b = document.getElementById("statusBanner");

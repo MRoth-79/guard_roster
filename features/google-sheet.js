@@ -242,7 +242,6 @@ function makeCloudSnapshot() {
   const base = this.makeSnapshot();
   return {
     ...base,
-    vacations: this.loadVacationsMap?.() || {},
     shiftRequirements: this.loadShiftRequirements?.() || {},
     shiftReqStorageKey: this.getShiftReqStorageKey?.() || "",
     cloudVersion: 1,
@@ -258,15 +257,11 @@ function applyCloudSnapshot(snapshot) {
   this.pushUndoSnapshot?.();
   this.applySnapshot(snapshot);
 
-  if (snapshot.vacations && typeof snapshot.vacations === "object") {
-    this.saveVacationsMap(snapshot.vacations);
-  }
   if (snapshot.shiftRequirements && typeof snapshot.shiftRequirements === "object") {
     this.saveShiftRequirements(snapshot.shiftRequirements);
   }
 
   this.buildShiftReqPanel?.();
-  this.buildVacationsPanel?.();
   this.persistFullState();
   this.handleAnalyze();
 }

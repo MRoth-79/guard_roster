@@ -166,10 +166,8 @@ export function buildDashboardSummary(parsed, insights) {
 
 export function getCellReasonParts(day, slot, names, required, dayIso, cellFlags) {
   const reasons = [];
-  const leaveNames = names.filter((name) => this.isOnVacation(name, dayIso));
   if (names.length && names.length < required) reasons.push(`חסרים ${required - names.length} שומרים (שובצו ${names.length} מתוך ${required}).`);
   else if (names.length > required) reasons.push(`יש עודף של ${names.length - required} שומרים (נדרשים ${required}).`);
-  if (leaveNames.length) reasons.push(`מסומנים בחופשה/מילואים: ${leaveNames.join(", ")}.`);
   const key = `${day}__${slot}`;
   if (cellFlags[key]?.has("rest")) reasons.push("קיימת התנגשות עם כלל ההפרש המינימלי בין משמרות במשבצת הזאת.");
   return reasons;
@@ -180,13 +178,12 @@ export function buildFairnessData(parsed, insights) {
   const employees = this.allEmployeeNames().map((name) => {
     const count = insights.allShifts[name] || 0;
     const nights = insights.night2to6Count[name] || 0;
-    const leaveDays = isoDates.filter((iso) => this.isOnVacation(name, iso)).length;
     const reasons = [];
     let status = { cls: "ok", text: "מאוזן" };
 
     if (count === 0) {
       status = { cls: "bad", text: "לא שובץ" };
-      reasons.push(leaveDays ? `לא שובץ השבוע. קיימים ${leaveDays} ימי חופשה/מילואים.` : "לא שובץ בכלל השבוע.");
+      reasons.push("לא שובץ בכלל השבוע.");
     } else {
       if (count < this.C.RULES.MIN_REQUIRED) {
         status = { cls: "bad", text: "פחות מדי" };
@@ -209,9 +206,8 @@ export function buildFairnessData(parsed, insights) {
       reasons.push(`הגיע לתקרת לילות 02–06 (${nights}).`);
     }
 
-    if (leaveDays > 0) reasons.push(`חופשה/מילואים ב-${leaveDays} ימים מתוך השבוע.`);
     if (!reasons.length) reasons.push("אין חריגות או סימונים מיוחדים.");
-    return { name, count, nights, leaveDays, status, reasons };
+    return { name, count, nights, status, reasons };
   });
 
   const cells = [];

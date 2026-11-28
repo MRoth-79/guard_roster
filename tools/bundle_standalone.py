@@ -23,7 +23,6 @@ FILES = [
     "features/analysis.js",
     "features/auto-scheduler.js",
     "features/search.js",
-    "features/vacations.js",
     "features/undo-redo.js",
     "features/export-html.js",
     "features/google-sheet.js",

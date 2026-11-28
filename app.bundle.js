@@ -10,7 +10,6 @@ const STORAGE_KEYS = {
   WEEK_START: "weekStart",
   SHEET_URL: "googleSheetUrl",
   SHIFT_REQ_SCOPE_WEEK: "shiftReqScopeWeek",
-  LEAVE_SCOPE_WEEK: "leaveScopeWeek",
   FULL_STATE: "shift_scheduler_full_state_v5",
 };
 
@@ -116,8 +115,10 @@ const COLOR_MAP = Object.fromEntries(
  *
  * v2.1.0 — ~213 commits ב-repo; ייצוא HTML לנייד, בועות pill, «ראשון»,
  *          הסתרת תג «הפרש 8 שע׳», CI (npm ci), מספר גרסה בכותרת.
+ * v2.1.1 — הסרה מלאה של תכונת החופשות (לוגיקה, UI, סגנונות, שדה בצילום ענן);
+ *          ניקוי נתוני חופשות ישנים בטעינה — הם לא יכולים עוד להוציא שומר מהסידור.
  */
-const APP_VERSION = "2.1.0";
+const APP_VERSION = "2.1.1";
 
 // ----- core/store.js -----
 function createStore(initialState = {}) {
@@ -715,10 +716,8 @@ function buildDashboardSummary(parsed, insights) {
 
 function getCellReasonParts(day, slot, names, required, dayIso, cellFlags) {
   const reasons = [];
-  const leaveNames = names.filter((name) => this.isOnVacation(name, dayIso));
   if (names.length && names.length < required) reasons.push(`חסרים ${required - names.length} שומרים (שובצו ${names.length} מתוך ${required}).`);
   else if (names.length > required) reasons.push(`יש עודף של ${names.length - required} שומרים (נדרשים ${required}).`);
-  if (leaveNames.length) reasons.push(`מסומנים בחופשה/מילואים: ${leaveNames.join(", ")}.`);
   const key = `${day}__${slot}`;
   if (cellFlags[key]?.has("rest")) reasons.push("קיימת התנגשות עם כלל ההפרש המינימלי בין משמרות במשבצת הזאת.");
   return reasons;
@@ -729,13 +728,12 @@ function buildFairnessData(parsed, insights) {
   const employees = this.allEmployeeNames().map((name) => {
     const count = insights.allShifts[name] || 0;
     const nights = insights.night2to6Count[name] || 0;
-    const leaveDays = isoDates.filter((iso) => this.isOnVacation(name, iso)).length;
     const reasons = [];
     let status = { cls: "ok", text: "מאוזן" };
 
     if (count === 0) {
       status = { cls: "bad", text: "לא שובץ" };
-      reasons.push(leaveDays ? `לא שובץ השבוע. קיימים ${leaveDays} ימי חופשה/מילואים.` : "לא שובץ בכלל השבוע.");
+      reasons.push("לא שובץ בכלל השבוע.");
     } else {
       if (count < this.C.RULES.MIN_REQUIRED) {
         status = { cls: "bad", text: "פחות מדי" };
@@ -758,9 +756,8 @@ function buildFairnessData(parsed, insights) {
       reasons.push(`הגיע לתקרת לילות 02–06 (${nights}).`);
     }
 
-    if (leaveDays > 0) reasons.push(`חופשה/מילואים ב-${leaveDays} ימים מתוך השבוע.`);
     if (!reasons.length) reasons.push("אין חריגות או סימונים מיוחדים.");
-    return { name, count, nights, leaveDays, status, reasons };
+    return { name, count, nights, status, reasons };
   });
 
   const cells = [];
@@ -830,7 +827,6 @@ function autoSchedule(options = {}) {
 
   const mode = this.el.autoMode?.value || "balanced";
   const priorityGuards = this.getPriorityGuardSet();
-  const weeklyOnLeave = this.buildWeeklyOnLeaveSet(this.el.startDate.value);
   const allEmployees = this.allEmployeeNames().map((n) => this.canonicalName(n));
   const I = this.C.SHIFT_INDEX;
   const minGap = Number(this.C.RULES.MIN_REST_HOURS ?? 8);
@@ -848,11 +844,6 @@ function autoSchedule(options = {}) {
     assignmentsByName[name] = [];
   });
 
-  const isOnLeaveThisWeek = (name) => {
-    const clean = this.canonicalName(name);
-    return weeklyOnLeave.has(clean) || weeklyOnLeave.has(clean.replace(/\s+/g, "_"));
-  };
-
   // Hard days first, but rest checks use absolute dayIdx/shiftIdx (not fill order).
   const autoDayOrder = ["יום שישי", "יום שבת", "יום ראשון", "יום שני", "יום שלישי", "יום רביעי", "יום חמישי"];
   const dayOrderIndices = autoDayOrder.map((name) => parsed.days.indexOf(name)).filter((index) => index !== -1);
@@ -860,7 +851,7 @@ function autoSchedule(options = {}) {
   parsed.data.forEach((row, shiftIdx) => {
     dayOrderIndices.forEach((dayIdx) => {
       const available = this.uniqueCanonicalNames(this.splitCellNames(row[dayIdx] || ""))
-        .filter((name) => name && !isOnLeaveThisWeek(name));
+        .filter((name) => name);
       availabilityMap[dayIdx] ||= {};
       availabilityMap[dayIdx][shiftIdx] = new Set(available);
       available.forEach((name) => {
@@ -893,7 +884,6 @@ function autoSchedule(options = {}) {
 
   const isLegalAssignment = (name, dayIdx, shiftIdx) => {
     const clean = this.canonicalName(name);
-    if (isOnLeaveThisWeek(clean)) return false;
     if (newSchedule[shiftIdx][dayIdx].some((assigned) => this.canonicalName(assigned) === clean)) return false;
     // Auto: at most one shift per person per day. Manual edits may still add a second.
     if (alreadyAssignedThatDay(clean, dayIdx)) return false;
@@ -1092,53 +1082,6 @@ function navigateSearch(step) {
   if (!this.state.searchMatches.length) return;
   this.state.currentSearchIndex = (this.state.currentSearchIndex + step + this.state.searchMatches.length) % this.state.searchMatches.length;
   this.focusSearchMatch();
-}
-
-// ----- features/vacations.js -----
-function getVacationStorageKey() {
-  return "vacations__global";
-}
-
-function loadVacationsMap() {
-  try {
-    const raw = localStorage.getItem(this.getVacationStorageKey());
-    const parsed = raw ? JSON.parse(raw) : null;
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveVacationsMap(map) {
-  try { localStorage.setItem(this.getVacationStorageKey(), JSON.stringify(map)); } catch {}
-  this.persistFullState();
-}
-
-function isOnVacation(name, isoDate) {
-  const map = this.loadVacationsMap();
-  const clean = this.canonicalName(name);
-  const entry = map[clean] || map[clean.replace(/\s+/g, "_")] || map[name] || map[this.normalizeKey(name)];
-  if (!entry || !entry.from || !entry.to) return false;
-  return isoDate >= entry.from && isoDate <= entry.to;
-}
-
-function buildWeeklyOnLeaveSet(startDate) {
-  const set = new Set();
-  if (!startDate) return set;
-  const map = this.loadVacationsMap();
-  const weekDates = this.getIsoDatesForWeek(startDate);
-  Object.entries(map).forEach(([name, val]) => {
-    if (!val?.from || !val?.to) return;
-    if (weekDates.some((iso) => iso >= val.from && iso <= val.to)) {
-      set.add(name);
-      set.add(this.canonicalName(name));
-    }
-  });
-  return set;
-}
-
-function buildVacationsPanel() {
-  // Vacation settings UI removed.
 }
 
 // ----- features/undo-redo.js -----
@@ -1629,7 +1572,6 @@ function makeCloudSnapshot() {
   const base = this.makeSnapshot();
   return {
     ...base,
-    vacations: this.loadVacationsMap?.() || {},
     shiftRequirements: this.loadShiftRequirements?.() || {},
     shiftReqStorageKey: this.getShiftReqStorageKey?.() || "",
     cloudVersion: 1,
@@ -1645,15 +1587,11 @@ function applyCloudSnapshot(snapshot) {
   this.pushUndoSnapshot?.();
   this.applySnapshot(snapshot);
 
-  if (snapshot.vacations && typeof snapshot.vacations === "object") {
-    this.saveVacationsMap(snapshot.vacations);
-  }
   if (snapshot.shiftRequirements && typeof snapshot.shiftRequirements === "object") {
     this.saveShiftRequirements(snapshot.shiftRequirements);
   }
 
   this.buildShiftReqPanel?.();
-  this.buildVacationsPanel?.();
   this.persistFullState();
   this.handleAnalyze();
 }
@@ -2036,20 +1974,11 @@ function createExcelGrid(app) {
     validateCellElement(cell) {
       const values = app.splitCellNames(cell.innerText || "");
       const unknowns = values.filter((name) => !this.isKnownName(name));
-      const startDate = app.el.startDate.value;
-      let leaveNames = [];
-      if (startDate) {
-        const isoDays = app.getIsoDatesForWeek(startDate);
-        leaveNames = values.filter((name) => isoDays.some((iso) => app.isOnVacation(name, iso)));
-      }
-      cell.classList.remove("has-unknown", "on-leave-cell");
+      cell.classList.remove("has-unknown");
       cell.removeAttribute("title");
       if (unknowns.length) {
         cell.classList.add("has-unknown");
         cell.title = `שמות לא מזוהים: ${unknowns.join(", ")}`;
-      } else if (leaveNames.length) {
-        cell.classList.add("on-leave-cell");
-        cell.title = `בחופשה: ${leaveNames.join(", ")}`;
       }
     },
 
@@ -2115,7 +2044,6 @@ function renderCellBadges(day, slot, names, required, dayIso, cellFlags) {
   // Empty cells stay visually blank (still clickable/editable) — no "ריק" label.
   if (names.length && names.length < required) badges.push(`<span class="badge short">חסר</span>`);
   else if (names.length > required) badges.push(`<span class="badge extra">עודף</span>`);
-  if (names.some((name) => this.isOnVacation(name, dayIso))) badges.push(`<span class="badge leave">חופשה</span>`);
   const key = `${day}__${slot}`;
   return badges.length ? `<div class="cell-badges">${badges.join("")}</div>` : "";
 }
@@ -2152,7 +2080,7 @@ function renderScheduleRow(row, rowIdx, days, isoDates, cellFlags) {
     const day = days[colIdx];
     const names = this.splitCellNames(cell || "");
     const weekendClass = day.includes("שישי") ? "friday-col" : day.includes("שבת") ? "saturday-col" : "";
-    const bubbles = this.renderPersonBubbles(names, day, slot, isoDates[colIdx]);
+    const bubbles = this.renderPersonBubbles(names, day, slot);
     const badges = this.renderCellBadges(day, slot, names, required, isoDates[colIdx], cellFlags);
     const reasons = this.getCellReasonParts(day, slot, names, required, isoDates[colIdx], cellFlags);
     const title = reasons.length ? this.escapeHtml(reasons.map((r) => `• ${r}`).join(" | ")) : "";
@@ -2491,6 +2419,24 @@ function applySnapshot(snapshot) {
   this.state.isRestoring = false;
 }
 
+// Legacy cleanup: the vacations feature was removed. Stale data from older versions
+// must never exclude a guard, so wipe it on every load. Idempotent and never throws.
+function purgeLegacyVacations() {
+  try { localStorage.removeItem("vacations__global"); } catch {}
+  try { localStorage.removeItem("leaveScopeWeek"); } catch {}
+  try {
+    const key = this.C.STORAGE_KEYS.FULL_STATE;
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && "vacations" in parsed) {
+        delete parsed.vacations;
+        localStorage.setItem(key, JSON.stringify(parsed));
+      }
+    }
+  } catch {}
+}
+
 function persistFullState() {
   if (this.state.isRestoring) return;
   try {
@@ -2557,6 +2503,7 @@ const App = {
   applySnapshot,
   persistFullState,
   restoreFullState,
+  purgeLegacyVacations,
   normalizeKey,
   formatDayHeaderLabel,
   splitCellNames,
@@ -2614,12 +2561,6 @@ const App = {
   saveShiftRequirements,
   getRequiredPerShift,
   buildShiftReqPanel,
-  getVacationStorageKey,
-  loadVacationsMap,
-  saveVacationsMap,
-  isOnVacation,
-  buildWeeklyOnLeaveSet,
-  buildVacationsPanel,
   pushUndoSnapshot,
   updateUndoRedoButtons,
   undo,
@@ -2653,7 +2594,7 @@ const App = {
       this.ExcelGrid.init();
       this.renderGuardButtons();
       this.buildShiftReqPanel();
-      this.buildVacationsPanel();
+      this.purgeLegacyVacations();
       try {
         this.restoreFullState();
       } catch (err) {
@@ -2763,19 +2704,16 @@ const App = {
     const names = this.splitCellNames(raw);
     const dayName = cell.getAttribute("data-day") || "";
     const timeLabel = cell.getAttribute("data-time") || fallbackTime;
-    const dayIndex = this.state.expectedDays.indexOf(dayName);
-    const dayIso = dayIndex >= 0 ? this.getIsoDatesForWeek(this.el.startDate.value)[dayIndex] : "";
-    cell.innerHTML = this.renderPersonBubbles(names, dayName, timeLabel, dayIso);
+    cell.innerHTML = this.renderPersonBubbles(names, dayName, timeLabel);
   },
 
-  renderPersonBubbles(names, dayLabel, timeLabel, dayIso) {
+  renderPersonBubbles(names, dayLabel, timeLabel) {
     return (names || []).map((rawName) => {
       const clean = this.normalizeKey(rawName);
       const classes = ["person"];
       const colorClass = this.nameToColorClass(clean);
       if (colorClass) classes.push(colorClass);
       else classes.push("unknown-name");
-      if (dayIso && this.isOnVacation(clean, dayIso)) classes.push("on-leave");
       if ([...clean].length >= 5) classes.push("person-multiline");
       const title = `${this.escapeHtml(clean)} - ${this.escapeHtml(dayLabel)}, ${this.escapeHtml(timeLabel)}`;
       return `<span class="${classes.join(" ")}" title="${title}" role="button" tabindex="0" aria-label="${title}">${this.escapeHtml(clean)}</span>`;
