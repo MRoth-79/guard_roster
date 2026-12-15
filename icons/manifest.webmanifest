@@ -1,0 +1,32 @@
+{
+  "name": "סידור שמירות",
+  "short_name": "שמירות",
+  "lang": "he",
+  "dir": "rtl",
+  "description": "טבלת זמינות וסידור משמרות שבועי",
+  "start_url": "../",
+  "scope": "../",
+  "display": "standalone",
+  "theme_color": "#0f766e",
+  "background_color": "#edf5f3",
+  "icons": [
+    {
+      "src": "./roster-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./roster-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./roster-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
