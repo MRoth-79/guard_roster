@@ -41,6 +41,7 @@ import {
 } from "./features/google-sheet.js";
 import { autoSchedule } from "./features/auto-scheduler.js";
 import { downloadHtmlTable } from "./features/export-html.js";
+import { downloadImageTable } from "./features/export-image.js";
 const Store = createStore();
 
 const App = {
@@ -153,6 +154,7 @@ const App = {
   fetchFromGoogleSheet,
   autoSchedule,
   downloadHtmlTable,
+  downloadImageTable,
   askCloudPassword,
   makeCloudSnapshot,
   applyCloudSnapshot,
