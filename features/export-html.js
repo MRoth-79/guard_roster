@@ -26,7 +26,7 @@ export function downloadHtmlTable() {
   });
   tmp.querySelectorAll(".badge.rest").forEach((el) => el.remove());
   const scheduleTitle = Array.from(tmp.querySelectorAll("h3")).find((h) => h.textContent.includes("טבלת משמרות"));
-  let resultsHtml = `${scheduleTitle ? scheduleTitle.outerHTML : "<h3>טבלת משמרות</h3>"}<div class="export-schedule-wrap">${scheduleTable.outerHTML}</div>`;
+  let resultsHtml = `${scheduleTitle ? scheduleTitle.outerHTML : "<h3>טבלת משמרות</h3>"}<p class="scroll-hint" aria-hidden="true">לתצוגת כל השבוע, סובבו את הנייד לרוחב. במסך לאורך אפשר להחליק לצדדים.</p><div class="export-schedule-wrap" tabindex="0" role="region" aria-label="טבלת משמרות">${scheduleTable.outerHTML}</div>`;
 
   const [y, m, d] = startDate.split("-").map(Number);
   const start = new Date(y, m - 1, d);
@@ -71,26 +71,30 @@ html.html-export .schedule-table .person{
 }
 @media (max-width:768px),(hover:none) and (pointer:coarse){
   html.html-export{
-    --artifact-table-min-width:640px;
-    --artifact-time-col-width:48px;
+    --artifact-table-min-width:732px;
+    --artifact-time-col-width:60px;
   }
   html.html-export .results-shell h3{display:none}
   html.html-export .hero{margin-bottom:6px;padding:10px 12px;font-size:clamp(.82rem,3.2vw,1rem)}
-  html.html-export .export-schedule-wrap{overflow-x:auto;overflow-y:visible}
-  html.html-export .schedule-table{
-    min-width:640px!important;width:max(640px,100%);table-layout:fixed;
-  }
-  html.html-export .schedule-table thead th{font-size:.72rem;padding:4px 2px}
-  html.html-export .day-header-name{font-size:.78rem}
-  html.html-export .date-text{font-size:.68rem}
-  html.html-export .time-slot{font-size:.72rem;padding:6px 2px!important}
-  html.html-export .schedule-table .person{
-    font-size:clamp(.72rem,2vw + .55rem,.95rem)!important;padding:7px 12px!important;line-height:1.1!important;
-  }
-  html.html-export .schedule-table .person.person-multiline{
-    font-size:clamp(.66rem,1.8vw + .5rem,.88rem)!important;padding:6px 10px!important;
+  html.html-export .scroll-hint{display:block}
+  html.html-export .export-schedule-wrap{overflow:auto;scroll-padding-inline-start:68px}
+  html.html-export .schedule-table thead th[rowspan="2"],
+  html.html-export .schedule-table tbody .time-slot{position:sticky!important;right:0;z-index:6;top:auto}
+  html.html-export .schedule-table thead th[rowspan="2"]{background:#0f766e}
+  html.html-export .schedule-table .person,html.html-export .schedule-table .person.person-multiline{
+    font-size:.875rem!important;padding:5px 6px!important;line-height:1.2!important;
+    white-space:normal!important;overflow-wrap:anywhere;margin:3px auto!important;
   }
   html.html-export .schedule-table .person.highlight-name{transform:scale(1.08)}
+}
+@media (orientation:landscape) and (min-width:440px) and (max-width:1100px) and (max-height:600px) and (pointer:coarse){
+  html.html-export .hero{margin-bottom:4px;padding:6px 10px}
+  html.html-export .card.results-shell{padding:5px}
+  html.html-export .scroll-hint{display:none}
+  html.html-export .schedule-table{min-width:0;--artifact-time-col-width:54px}
+  html.html-export .schedule-table .person,html.html-export .schedule-table .person.person-multiline{
+    font-size:.8125rem!important;padding:2px 4px!important;margin:1px auto!important;
+  }
 }
 `;
 
