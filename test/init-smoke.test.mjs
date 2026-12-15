@@ -5,7 +5,7 @@ import { Window } from "happy-dom";
 const REQUIRED_IDS = [
   "startDate", "startDateLabel", "googleSheetUrl", "fetchStatus", "guardButtonsContainer",
   "quickFetchButton", "autoScheduleButton", "saveToCloudButton", "loadFromCloudButton",
-  "downloadHtmlButton", "openSheetButton", "btnExcelUpdate", "btnExcelClear",
+  "downloadHtmlButton", "downloadMenuButton", "downloadMenu", "downloadImageButton", "openSheetButton", "btnExcelUpdate", "btnExcelClear",
   "openShiftReqBtn", "shiftReqPanel", "shiftReqClose", "shiftReqScopeWeek",
   "weekStartSelect", "shiftReqGrid", "statusBanner", "resultsContainer",
   "excel-grid", "toggleGuardPickerButton", "guardPickerPanel",
