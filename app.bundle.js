@@ -117,7 +117,7 @@ const COLOR_MAP = Object.fromEntries(
  * v2.1.0 — ~213 commits ב-repo; ייצוא HTML לנייד, בועות pill, «ראשון»,
  *          הסתרת תג «הפרש 8 שע׳», CI (npm ci), מספר גרסה בכותרת.
  */
-const APP_VERSION = "2.1.0";
+const APP_VERSION = "2.1.1";
 
 // ----- core/store.js -----
 function createStore(initialState = {}) {

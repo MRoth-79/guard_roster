@@ -388,6 +388,14 @@ table{width:100%;border-collapse:separate;border-spacing:0}
   .exceptions-table th:last-child{width:35%}
   .fairness-table{min-width:620px}
 }
+@media (orientation:portrait) and (max-width:768px){
+  /* Keep horizontal overflow inside the roster, not the page around it. */
+  html:not(.html-export){overscroll-behavior-x:none}
+  html:not(.html-export) body{overflow-x:clip;overscroll-behavior-x:none}
+  html:not(.html-export) .app-shell{overflow-wrap:anywhere}
+  #resultsContainer{overflow-x:clip;overflow-y:visible}
+  #resultsContainer .schedule-scroll{overflow-x:auto;overscroll-behavior-x:none}
+}
 @media (max-width:768px),(hover:none) and (pointer:coarse){
   .schedule-table .person{font-size:clamp(.85em, 1.1vw + .72em, 1.15em);padding:8px 14px}
   .schedule-table .person.person-multiline{font-size:clamp(.78em, 1vw + .65em, 1.05em);padding:7px 12px}
@@ -429,7 +437,7 @@ table{width:100%;border-collapse:separate;border-spacing:0}
 <body>
   <div class="app-shell">
     <header class="hero">
-      <span class="hero-kicker" id="heroKicker">QRF · GUARD ROSTER · v2.1.0</span>
+      <span class="hero-kicker" id="heroKicker">QRF · GUARD ROSTER · v2.1.1</span>
       <span class="hero-title">מנתח טבלת משמרות</span>
       <span class="hero-sub">סידור וניתוח משמרות — במבט אחד</span>
     </header>
