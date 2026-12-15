@@ -132,7 +132,8 @@ export function renderScheduleView(parsed) {
   let html = `<h3>טבלת משמרות</h3>`;
   html += this.renderSummaryBar(dashboard);
   html += `<div class="results-info">${doubleShifts ? `משמרות עם 2 שומרים: ${doubleShifts}.` : "כל המשמרות = 1 שומר."} מינימום ${this.C.RULES.MIN_REQUIRED} לעובד.</div>`;
-  html += this.renderMainScheduleTable(parsed, datesForWeek, isoDates, insights.cellFlags);
+  html += `<p class="scroll-hint" aria-hidden="true">לתצוגת כל השבוע, סובבו את הנייד לרוחב. במסך לאורך אפשר להחליק לצדדים.</p>`;
+  html += `<div class="schedule-scroll" tabindex="0" role="region" aria-label="טבלת משמרות">${this.renderMainScheduleTable(parsed, datesForWeek, isoDates, insights.cellFlags)}</div>`;
   html += this.renderExceptionsTable(insights.exceptions);
   html += this.renderSummaryTable(insights.allShifts, insights.night2to6Count);
 
