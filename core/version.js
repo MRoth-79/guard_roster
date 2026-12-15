@@ -5,4 +5,4 @@
  * v2.1.0 — ~213 commits ב-repo; ייצוא HTML לנייד, בועות pill, «ראשון»,
  *          הסתרת תג «הפרש 8 שע׳», CI (npm ci), מספר גרסה בכותרת.
  */
-export const APP_VERSION = "2.1.0";
+export const APP_VERSION = "2.1.1";
