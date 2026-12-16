@@ -2,7 +2,7 @@ export function cacheDom() {
   [
     "startDate","startDateLabel","googleSheetUrl","fetchStatus","guardButtonsContainer",
     "quickFetchButton","autoScheduleButton","saveToCloudButton","loadFromCloudButton",
-    "downloadHtmlButton","openSheetButton","btnExcelUpdate","btnExcelClear",
+    "downloadHtmlButton","downloadMenuButton","downloadMenu","downloadImageButton","openSheetButton","btnExcelUpdate","btnExcelClear",
     "openShiftReqBtn","shiftReqPanel","shiftReqClose","shiftReqScopeWeek",
     "weekStartSelect","shiftReqGrid","statusBanner","resultsContainer",
     "excel-grid","toggleGuardPickerButton","guardPickerPanel",
@@ -29,8 +29,71 @@ function bindClick(app, el, fn) {
   });
 }
 
+function setupDownloadMenu(app) {
+  const btn = app.el.downloadMenuButton;
+  const menu = app.el.downloadMenu;
+  if (!btn || !menu) return;
+  const items = () => Array.from(menu.querySelectorAll("button"));
+  const openMenu = (focusFirst = false) => {
+    menu.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    if (focusFirst) items()[0]?.focus();
+  };
+  const closeMenu = (focusButton = false) => {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+    if (focusButton) btn.focus();
+  };
+
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    if (menu.hidden) openMenu(true);
+    else closeMenu(true);
+  });
+  btn.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openMenu(true);
+    }
+  });
+  menu.addEventListener("keydown", (e) => {
+    const list = items();
+    const idx = list.indexOf(document.activeElement);
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeMenu(true);
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      list[(idx + 1) % list.length]?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      list[(idx - 1 + list.length) % list.length]?.focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      list[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      list[list.length - 1]?.focus();
+    } else if (e.key === "Tab") {
+      closeMenu();
+    }
+  });
+  menu.addEventListener("click", (e) => {
+    if (e.target.closest("button")) closeMenu();
+  });
+  document.addEventListener("click", (e) => {
+    if (!menu.hidden && !e.target.closest(".download-menu-wrap")) closeMenu();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !menu.hidden) closeMenu(true);
+  });
+}
+
 export function bindEvents() {
   const app = this;
+
+  setupDownloadMenu(app);
 
   bindClick(app, app.el.autoScheduleButton, () => app.autoSchedule());
   bindClick(app, app.el.btnExcelUpdate, () => app.updateScheduleFromGrid());
@@ -46,6 +109,7 @@ export function bindEvents() {
   });
   bindClick(app, app.el.quickFetchButton, () => app.fetchFromGoogleSheet());
   bindClick(app, app.el.downloadHtmlButton, () => app.downloadHtmlTable());
+  bindClick(app, app.el.downloadImageButton, () => { void app.downloadImageTable(); });
   bindClick(app, app.el.openSheetButton, () => window.open(app.C.SHEET_URL, "_blank", "noopener,noreferrer"));
   bindClick(app, app.el.saveToCloudButton, () => app.saveToCloud());
   bindClick(app, app.el.loadFromCloudButton, () => app.loadFromCloud());

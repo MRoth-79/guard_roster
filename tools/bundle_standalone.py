@@ -26,6 +26,7 @@ FILES = [
     "features/vacations.js",
     "features/undo-redo.js",
     "features/export-html.js",
+    "features/export-image.js",
     "features/google-sheet.js",
     "features/shift-requirements.js",
     "features/grid.js",
