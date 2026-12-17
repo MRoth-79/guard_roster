@@ -116,8 +116,10 @@ const COLOR_MAP = Object.fromEntries(
  *
  * v2.1.0 — ~213 commits ב-repo; ייצוא HTML לנייד, בועות pill, «ראשון»,
  *          הסתרת תג «הפרש 8 שע׳», CI (npm ci), מספר גרסה בכותרת.
+ *
+ * v2.2.1 — תיקון חיתוך שמות בייצוא תמונת הטבלה (הקטנת גופן במקום אליפסיס).
  */
-const APP_VERSION = "2.2.0";
+const APP_VERSION = "2.2.1";
 
 // ----- core/store.js -----
 function createStore(initialState = {}) {
@@ -1494,29 +1496,57 @@ function clearShadow(ctx) {
 function drawTextInRect(ctx, text, rect, cs, opts = {}) {
   const raw = String(text || "").replace(/ /g, " ").trim();
   if (!raw) return;
-  const { font, lineHeight } = parseFont(cs);
-  ctx.font = font;
+  const { font, lineHeight: baseLineHeight } = parseFont(cs);
   ctx.fillStyle = cs.color || "#000";
   const padL = parseFloat(cs.paddingLeft) || 0;
   const padR = parseFloat(cs.paddingRight) || 0;
   const innerW = Math.max(4, rect.w - padL - padR - (opts.extraInset || 0));
 
-  // גלישת מילים + אליפסיס לשורה אחת ארוכה מדי
-  const lines = [];
-  raw.split("\n").forEach((part) => {
-    const words = part.split(/\s+/).filter(Boolean);
-    let line = "";
-    words.forEach((word) => {
-      const candidate = line ? `${line} ${word}` : word;
-      if (ctx.measureText(candidate).width <= innerW || !line) {
-        line = candidate;
-      } else {
-        lines.push(line);
-        line = word;
-      }
+  // התגיות נמתחות בדיוק לרוחב הטקסט (fit-content), כך שאין להן מרווח מדידה;
+  // כשמדידת הקנבס רחבה מעט מפריסת הדף (למשל במכשירים מסוימים), מקטינים את
+  // הגופן בהדרגה עד שהטקסט נכנס בשלמותו, במקום לקצוץ מיד לאליפסיס.
+  const MIN_FONT_SCALE = 0.55;
+  const baseFontSize = parseFloat((/(\d+(?:\.\d+)?)px/.exec(font) || [])[1]) || 14;
+  let fontScale = 1;
+  let lineHeight = baseLineHeight;
+
+  const applyFontScale = () => {
+    ctx.font = font.replace(/(\d+(?:\.\d+)?)px/, `${(baseFontSize * fontScale).toFixed(2)}px`);
+    lineHeight = baseLineHeight * fontScale;
+  };
+
+  // גלישת מילים לפי הרוחב הפנימי הזמין
+  const wrapWords = () => {
+    const wrapped = [];
+    raw.split("\n").forEach((part) => {
+      const words = part.split(/\s+/).filter(Boolean);
+      let line = "";
+      words.forEach((word) => {
+        const candidate = line ? `${line} ${word}` : word;
+        if (ctx.measureText(candidate).width <= innerW || !line) {
+          line = candidate;
+        } else {
+          wrapped.push(line);
+          line = word;
+        }
+      });
+      if (line) wrapped.push(line);
     });
-    if (line) lines.push(line);
-  });
+    return wrapped;
+  };
+
+  applyFontScale();
+  let lines = wrapWords();
+  for (let pass = 0; pass < 3; pass += 1) {
+    const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
+    if (widest <= innerW) break;
+    fontScale = Math.max(MIN_FONT_SCALE, fontScale * (innerW / widest) * 0.97);
+    applyFontScale();
+    lines = wrapWords();
+    if (fontScale === MIN_FONT_SCALE) break;
+  }
+
+  // אליפסיס רק כמוצא אחרון, אם גם הגופן המוקטן עדיין גולש
   const clipped = lines.map((line) => {
     if (ctx.measureText(line).width <= innerW) return line;
     let t = line;
