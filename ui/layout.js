@@ -1,7 +1,8 @@
 export function cacheDom() {
   [
     "startDate","startDateLabel","googleSheetUrl","fetchStatus","guardButtonsContainer",
-    "quickFetchButton","autoScheduleButton","saveToCloudButton","loadFromCloudButton",
+    "quickFetchButton","autoScheduleButton","saveToCloudButton","loadFromCloudButton","cloudMenuButton","cloudMenu",
+    "weeklySummaryButton","weeklySummaryPanel","weeklySummaryClose","weeklySummaryContent",
     "downloadHtmlButton","downloadMenuButton","downloadMenu","downloadImageButton","openSheetButton","btnExcelUpdate","btnExcelClear",
     "openShiftReqBtn","shiftReqPanel","shiftReqClose","shiftReqScopeWeek",
     "weekStartSelect","shiftReqGrid","statusBanner","resultsContainer",
@@ -29,9 +30,7 @@ function bindClick(app, el, fn) {
   });
 }
 
-function setupDownloadMenu(app) {
-  const btn = app.el.downloadMenuButton;
-  const menu = app.el.downloadMenu;
+function setupDropdownMenu(app, btn, menu, wrapSelector) {
   if (!btn || !menu) return;
   const items = () => Array.from(menu.querySelectorAll("button"));
   const openMenu = (focusFirst = false) => {
@@ -83,7 +82,7 @@ function setupDownloadMenu(app) {
     if (e.target.closest("button")) closeMenu();
   });
   document.addEventListener("click", (e) => {
-    if (!menu.hidden && !e.target.closest(".download-menu-wrap")) closeMenu();
+    if (!menu.hidden && !e.target.closest(wrapSelector)) closeMenu();
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !menu.hidden) closeMenu(true);
@@ -93,7 +92,8 @@ function setupDownloadMenu(app) {
 export function bindEvents() {
   const app = this;
 
-  setupDownloadMenu(app);
+  setupDropdownMenu(app, app.el.downloadMenuButton, app.el.downloadMenu, ".download-menu-wrap");
+  setupDropdownMenu(app, app.el.cloudMenuButton, app.el.cloudMenu, ".cloud-menu-wrap");
 
   bindClick(app, app.el.autoScheduleButton, () => app.autoSchedule());
   bindClick(app, app.el.btnExcelUpdate, () => app.updateScheduleFromGrid());
@@ -111,6 +111,8 @@ export function bindEvents() {
   bindClick(app, app.el.downloadHtmlButton, () => app.downloadHtmlTable());
   bindClick(app, app.el.downloadImageButton, () => { void app.downloadImageTable(); });
   bindClick(app, app.el.openSheetButton, () => window.open(app.C.SHEET_URL, "_blank", "noopener,noreferrer"));
+  bindClick(app, app.el.weeklySummaryButton, () => app.toggleWeeklySummaryPanel());
+  bindClick(app, app.el.weeklySummaryClose, () => app.closeWeeklySummaryPanel());
   bindClick(app, app.el.saveToCloudButton, () => app.saveToCloud());
   bindClick(app, app.el.loadFromCloudButton, () => app.loadFromCloud());
   bindClick(app, app.el.toggleGuardPickerButton, () => {
