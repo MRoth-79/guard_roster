@@ -24,6 +24,7 @@ FILES = [
     "features/auto-scheduler.js",
     "features/search.js",
     "features/vacations.js",
+    "features/weekly-summary.js",
     "features/undo-redo.js",
     "features/export-html.js",
     "features/export-image.js",
