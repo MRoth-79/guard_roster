@@ -58,7 +58,7 @@ function buildDom(document) {
   body.appendChild(btn);
 }
 
-test("weekly summary panel: aggregates for the loaded week and the 5-shift tracker", async () => {
+test("5-shifts panel: tracker only, import fills it, row click toggles the loaded week", async () => {
   const window = new Window({ url: "http://localhost/" });
   installBrowserGlobals(window);
   buildDom(window.document);
@@ -67,42 +67,25 @@ test("weekly summary panel: aggregates for the loaded week and the 5-shift track
   const doc = window.document;
 
   doc.getElementById("startDate").value = "2026-12-14"; // Monday
-
-  // Empty state first: no schedule loaded.
   app.toggleWeeklySummaryPanel();
   const panel = doc.getElementById("weeklySummaryPanel");
   const content = doc.getElementById("weeklySummaryContent");
   assert.equal(panel.style.display, "block");
-  assert.match(content.textContent, /אין סידור טעון/);
   assert.equal(doc.getElementById("weeklySummaryButton").getAttribute("aria-expanded"), "true");
 
-  // Load a schedule: two guards, 5 + 3 shifts = 8 total, one reached 5.
+  // Tracker only: no aggregate cards, even when a schedule is loaded.
   const slots = app.C.TIME_SLOTS.length;
   const data = Array.from({ length: slots }, () => Array(7).fill(""));
-  const flat = [];
-  for (let i = 0; i < 5; i++) flat.push("אבי");
-  for (let i = 0; i < 3; i++) flat.push("דני");
-  let k = 0;
-  for (let r = 0; r < slots && k < flat.length; r++) {
-    for (let c = 0; c < 7 && k < flat.length; c++) data[r][c] = flat[k++];
-  }
+  data[0][0] = "אבי";
   app.Store.setState({ parsedData: { days: app.state.expectedDays, data }, startDate: "2026-12-14" });
-
-  app.toggleWeeklySummaryPanel(); // close
-  assert.equal(panel.style.display, "none");
-  app.toggleWeeklySummaryPanel(); // reopen with data
-  assert.equal(panel.style.display, "block");
-  assert.match(content.innerHTML, /14\.12\.2026/);
-  assert.match(content.innerHTML, /<span class="value">8<\/span>/);
-  assert.match(content.innerHTML, /<span class="value">1<\/span>/);
-  assert.doesNotMatch(content.innerHTML, /אבי|דני/, "no names in the aggregate view");
-
-  // --- tracker: starts empty, import fills it, row click toggles the loaded week ---
   app.renderWeeklySummary();
-  assert.match(content.textContent, /אין שומרים עדיין/, "tracker starts empty");
+  assert.equal(content.querySelector(".summary-bar"), null, "no aggregate cards");
+  assert.doesNotMatch(content.innerHTML, /סך המשמרות/);
 
+  // Empty start, then import.
+  assert.match(content.textContent, /אין שומרים עדיין/);
   const box = content.querySelector("#trackerImportBox");
-  box.value = "ישי: 26.10\nמאור";
+  box.value = "ישי: 26.10\nמאור:";
   content.querySelector("#trackerImportApply").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 
   let rows = content.querySelectorAll("tr[data-guard]");
@@ -116,4 +99,7 @@ test("weekly summary panel: aggregates for the loaded week and the 5-shift track
   content.querySelector('.tracker-remove[data-guard="מאור"]').dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
   rows = content.querySelectorAll("tr[data-guard]");
   assert.equal(rows.length, 1, "remove button deletes the guard");
+
+  app.closeWeeklySummaryPanel();
+  assert.equal(panel.style.display, "none");
 });
