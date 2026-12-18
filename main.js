@@ -40,7 +40,7 @@ import {
   loadFromCloud,
 } from "./features/google-sheet.js";
 import { autoSchedule } from "./features/auto-scheduler.js";
-import { renderWeeklySummary, toggleWeeklySummaryPanel, closeWeeklySummaryPanel } from "./features/weekly-summary.js";
+import { renderWeeklySummary, renderTrackerTable, toggleTrackerFor, addTrackerGuardPrompt, removeTrackerGuardByName, applyTrackerImport, toggleWeeklySummaryPanel, closeWeeklySummaryPanel } from "./features/weekly-summary.js";
 import { downloadHtmlTable } from "./features/export-html.js";
 import { downloadImageTable } from "./features/export-image.js";
 const Store = createStore();
@@ -155,6 +155,11 @@ const App = {
   fetchFromGoogleSheet,
   autoSchedule,
   renderWeeklySummary,
+  renderTrackerTable,
+  toggleTrackerFor,
+  addTrackerGuardPrompt,
+  removeTrackerGuardByName,
+  applyTrackerImport,
   toggleWeeklySummaryPanel,
   closeWeeklySummaryPanel,
   downloadHtmlTable,

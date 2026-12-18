@@ -58,7 +58,7 @@ function buildDom(document) {
   body.appendChild(btn);
 }
 
-test("weekly summary panel shows aggregate totals for the loaded week only", async () => {
+test("weekly summary panel: aggregates for the loaded week and the 5-shift tracker", async () => {
   const window = new Window({ url: "http://localhost/" });
   installBrowserGlobals(window);
   buildDom(window.document);
@@ -96,4 +96,24 @@ test("weekly summary panel shows aggregate totals for the loaded week only", asy
   assert.match(content.innerHTML, /<span class="value">8<\/span>/);
   assert.match(content.innerHTML, /<span class="value">1<\/span>/);
   assert.doesNotMatch(content.innerHTML, /אבי|דני/, "no names in the aggregate view");
+
+  // --- tracker: starts empty, import fills it, row click toggles the loaded week ---
+  app.renderWeeklySummary();
+  assert.match(content.textContent, /אין שומרים עדיין/, "tracker starts empty");
+
+  const box = content.querySelector("#trackerImportBox");
+  box.value = "ישי: 26.10\nמאור";
+  content.querySelector("#trackerImportApply").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+
+  let rows = content.querySelectorAll("tr[data-guard]");
+  assert.equal(rows.length, 2, "import added two guards");
+  assert.match(content.querySelector('tr[data-guard="ישי"]').textContent, /26\.10/);
+
+  const maor = content.querySelector('tr[data-guard="מאור"]');
+  maor.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  assert.match(content.querySelector('tr[data-guard="מאור"]').textContent, /14\.12/, "click marks the loaded week");
+
+  content.querySelector('.tracker-remove[data-guard="מאור"]').dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  rows = content.querySelectorAll("tr[data-guard]");
+  assert.equal(rows.length, 1, "remove button deletes the guard");
 });

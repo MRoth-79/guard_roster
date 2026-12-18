@@ -113,6 +113,23 @@ export function bindEvents() {
   bindClick(app, app.el.openSheetButton, () => window.open(app.C.SHEET_URL, "_blank", "noopener,noreferrer"));
   bindClick(app, app.el.weeklySummaryButton, () => app.toggleWeeklySummaryPanel());
   bindClick(app, app.el.weeklySummaryClose, () => app.closeWeeklySummaryPanel());
+  app.el.weeklySummaryContent?.addEventListener("click", (e) => {
+    if (e.target.closest("#trackerAddGuard")) {
+      runAppAction(app, () => app.addTrackerGuardPrompt());
+      return;
+    }
+    if (e.target.closest("#trackerImportApply")) {
+      runAppAction(app, () => app.applyTrackerImport());
+      return;
+    }
+    const removeBtn = e.target.closest(".tracker-remove");
+    if (removeBtn) {
+      runAppAction(app, () => app.removeTrackerGuardByName(removeBtn.dataset.guard));
+      return;
+    }
+    const tr = e.target.closest("tr[data-guard]");
+    if (tr) runAppAction(app, () => app.toggleTrackerFor(tr.dataset.guard));
+  });
   bindClick(app, app.el.saveToCloudButton, () => app.saveToCloud());
   bindClick(app, app.el.loadFromCloudButton, () => app.loadFromCloud());
   bindClick(app, app.el.toggleGuardPickerButton, () => {
