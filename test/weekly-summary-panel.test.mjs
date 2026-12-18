@@ -85,12 +85,14 @@ test("5-shifts panel: tracker only, import fills it, row click toggles the loade
   // Empty start, then import.
   assert.match(content.textContent, /אין שומרים עדיין/);
   const box = content.querySelector("#trackerImportBox");
-  box.value = "ישי: 26.10\nמאור:";
+  box.value = "ישי: 26.10, 30.11\nמאור:";
   content.querySelector("#trackerImportApply").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 
   let rows = content.querySelectorAll("tr[data-guard]");
   assert.equal(rows.length, 2, "import added two guards");
-  assert.match(content.querySelector('tr[data-guard="ישי"]').textContent, /26\.10/);
+  const yishai = content.querySelector('tr[data-guard="ישי"]').textContent;
+  assert.match(yishai, /30\.11/, "shows the latest week");
+  assert.doesNotMatch(yishai, /26\.10/, "earlier weeks are not displayed");
 
   const maor = content.querySelector('tr[data-guard="מאור"]');
   maor.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
