@@ -6,14 +6,6 @@
  * only in his browser's localStorage.
  */
 
-export function summarizeShiftCounts(counts, target) {
-  const values = Object.values(counts || {}).map((n) => Number(n) || 0);
-  return {
-    totalShifts: values.reduce((sum, n) => sum + n, 0),
-    reachedTarget: values.filter((n) => n >= target).length,
-  };
-}
-
 export function getWeekMondayIso(isoDate) {
   const d = new Date(`${isoDate}T00:00:00`);
   if (Number.isNaN(d.getTime())) return "";
@@ -99,21 +91,25 @@ export function removeTrackerGuard(tracker, name) {
  * Parse an import paste: one line per guard, "name: week, week, ...".
  * Weeks are day.month labels as in the sheet (e.g. 21.12).
  */
+/**
+ * Parse an import paste. Entries are detected by a "name:" marker, so the
+ * paste works both multi-line and flattened into one line (mobile paste).
+ * Weeks are day.month labels as in the sheet (e.g. 21.12). A name without a
+ * colon is ignored, so write "מאור:" for a guard with no weeks yet.
+ */
 export function parseTrackerImport(text) {
   const entries = [];
-  String(text || "").split(/\r?\n/).forEach((line) => {
-    const trimmed = line.trim();
-    if (!trimmed) return;
-    const sep = trimmed.indexOf(":");
-    if (sep < 0) {
-      if (trimmed) entries.push({ name: trimmed, weeks: [] });
-      return;
+  const re = /([\u0590-\u05FFA-Za-z]+(?:[ \u00A0][\u0590-\u05FFA-Za-z]+)*)\s*:|(\d{1,2}\.\d{1,2})/g;
+  let current = null;
+  let m;
+  while ((m = re.exec(String(text || ""))) !== null) {
+    if (m[1] !== undefined) {
+      current = { name: m[1].trim(), weeks: [] };
+      entries.push(current);
+    } else if (current && !current.weeks.includes(m[2])) {
+      current.weeks.push(m[2]);
     }
-    const name = trimmed.slice(0, sep).trim();
-    if (!name) return;
-    const weeks = trimmed.slice(sep + 1).split(",").map((w) => w.trim()).filter((w) => /^\d{1,2}\.\d{1,2}$/.test(w));
-    entries.push({ name, weeks });
-  });
+  }
   return entries;
 }
 
@@ -129,12 +125,48 @@ export function mergeTrackerImport(tracker, text) {
   return tracker;
 }
 
+/**
+ * Sort key for a day.month label: a timestamp near today. Months Sep-Dec are
+ * treated as late year, Jan-Jul as the following year, matching the guard
+ * season; a label more than ~6 months in the future counts as last year.
+ */
+export function weekLabelToSortKey(label, now) {
+  const m = String(label || "").match(/^(\d{1,2})\.(\d{1,2})$/);
+  if (!m) return null;
+  const ref = now || new Date();
+  const year = ref.getFullYear();
+  let best = null;
+  for (const y of [year - 1, year, year + 1]) {
+    const t = new Date(y, Number(m[2]) - 1, Number(m[1])).getTime();
+    if (best === null || Math.abs(t - ref.getTime()) < Math.abs(best - ref.getTime())) best = t;
+  }
+  return best;
+}
+
+/**
+ * Display order for the tracker: fewest completions first; within equal
+ * counts, the guard whose last completed week is oldest first (never = first);
+ * original order as the final tiebreak.
+ */
+export function sortTrackerForDisplay(tracker, now) {
+  return (tracker || [])
+    .map((entry, index) => {
+      const keys = entry.weeks
+        .map((w) => weekLabelToSortKey(w, now))
+        .filter((k) => k !== null);
+      return { entry, index, count: entry.weeks.length, last: keys.length ? Math.max(...keys) : -Infinity };
+    })
+    .sort((a, b) => (a.count - b.count) || (a.last - b.last) || (a.index - b.index))
+    .map((x) => x.entry);
+}
+
 export function renderTrackerTable(tracker, currentWeekLabel) {
+  const sorted = sortTrackerForDisplay(tracker);
   let html = `<table class="summary-table tracker-table"><thead><tr><th>מס'</th><th>שומר</th><th>השלים 5</th><th>בשבועות של</th><th></th></tr></thead><tbody>`;
-  if (!tracker.length) {
+  if (!sorted.length) {
     html += `<tr><td colspan="5">אין שומרים עדיין. הוסף שומר או ייבא מהגיליון.</td></tr>`;
   }
-  tracker.forEach((entry, i) => {
+  sorted.forEach((entry, i) => {
     const count = entry.weeks.length;
     const rowClass = count >= 2 ? "shifts-5-count" : (count === 0 ? "low-shifts" : "");
     const weeks = entry.weeks.length
@@ -149,30 +181,11 @@ export function renderTrackerTable(tracker, currentWeekLabel) {
 export function renderWeeklySummary() {
   const content = this.el.weeklySummaryContent;
   if (!content) return;
-  const parsed = this.Store.getState().parsedData;
-  const hasSchedule = !!(parsed && Array.isArray(parsed.data) && this.matrixHasAssignments(parsed.data));
   const mondayIso = getWeekMondayIso(this.el.startDate.value);
   const currentWeekLabel = formatDayMonth(mondayIso);
 
-  let html = "";
-  if (hasSchedule) {
-    const insights = this.calculateScheduleInsights(parsed.data, parsed.days);
-    const { totalShifts, reachedTarget } = summarizeShiftCounts(insights.allShifts, this.C.RULES.MAX_ALLOWED);
-    const weekEndIso = addDaysIso(mondayIso, 6);
-    const completed = !!(weekEndIso && todayIsoLocal() > weekEndIso);
-    html += `
-    <div class="summary-bar">
-      <div class="summary-card"><span class="label">שבוע של יום שני</span><span class="value">${formatIsoLocal(mondayIso)}</span></div>
-      <div class="summary-card"><span class="label">סך המשמרות</span><span class="value">${totalShifts}</span></div>
-      <div class="summary-card"><span class="label">הגיעו ל־${this.C.RULES.MAX_ALLOWED} משמרות</span><span class="value">${reachedTarget}</span></div>
-    </div>
-    <p class="subtle">${completed ? "השבוע הסתיים." : "השבוע עוד לא הסתיים — המספרים לפי הסידור שטעון עכשיו."}</p>`;
-  } else {
-    html += `<p class="subtle">אין סידור טעון כרגע, אז אין סיכום שבועי. מעקב ההשלמות מופיע למטה.</p>`;
-  }
-
   const tracker = loadTracker();
-  html += `<h3 class="tracker-title">מעקב השלמת 5 משמרות</h3>`;
+  let html = `<h3 class="tracker-title">מעקב השלמת 5 משמרות</h3>`;
   html += this.renderTrackerTable(tracker, currentWeekLabel);
   html += `<p class="subtle">הקש על שומר כדי לסמן או להסיר אצלו את השבוע הטעון (${this.escapeHtml(currentWeekLabel || "—")}). הנתונים נשמרים רק בדפדפן שלך.</p>`;
   html += `
