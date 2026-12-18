@@ -118,8 +118,12 @@ const COLOR_MAP = Object.fromEntries(
  *          הסתרת תג «הפרש 8 שע׳», CI (npm ci), מספר גרסה בכותרת.
  *
  * v2.2.1 — תיקון חיתוך שמות בייצוא תמונת הטבלה (הקטנת גופן במקום אליפסיס).
+ *
+ * v2.3.0 — איחוד «שמור לענן»/«משוך מהענן» לכפתור «ענן» אחד עם תפריט;
+ *          כפתור «סיכום שבועי» עם סיכום מצטבר בלבד (סך משמרות וכמה הגיעו ליעד)
+ *          עבור השבוע הטעון באפליקציה.
  */
-const APP_VERSION = "2.2.1";
+const APP_VERSION = "2.3.0";
 
 // ----- core/store.js -----
 function createStore(initialState = {}) {
@@ -1141,6 +1145,88 @@ function buildWeeklyOnLeaveSet(startDate) {
 
 function buildVacationsPanel() {
   // Vacation settings UI removed.
+}
+
+// ----- features/weekly-summary.js -----
+/**
+ * Weekly summary — aggregate totals only, no per-person breakdown.
+ * Summarizes the schedule currently loaded in the app (any week the user loads).
+ */
+
+function summarizeShiftCounts(counts, target) {
+  const values = Object.values(counts || {}).map((n) => Number(n) || 0);
+  return {
+    totalShifts: values.reduce((sum, n) => sum + n, 0),
+    reachedTarget: values.filter((n) => n >= target).length,
+  };
+}
+
+function getWeekMondayIso(isoDate) {
+  const d = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return "";
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return toIsoLocal(d);
+}
+
+function addDaysIso(isoDate, days) {
+  const d = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return "";
+  d.setDate(d.getDate() + days);
+  return toIsoLocal(d);
+}
+
+function formatIsoLocal(isoDate) {
+  const [y, m, d] = String(isoDate || "").split("-");
+  if (!y || !m || !d) return "";
+  return `${d}.${m}.${y}`;
+}
+
+function toIsoLocal(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function todayIsoLocal() {
+  return toIsoLocal(new Date());
+}
+
+function renderWeeklySummary() {
+  const content = this.el.weeklySummaryContent;
+  if (!content) return;
+  const parsed = this.Store.getState().parsedData;
+  const hasSchedule = !!(parsed && Array.isArray(parsed.data) && this.matrixHasAssignments(parsed.data));
+  if (!hasSchedule) {
+    content.innerHTML = `<p class="subtle">אין סידור טעון כרגע. טען שבוע מהענן או סדר שבוע חדש, ואז פתח את הסיכום שוב.</p>`;
+    return;
+  }
+  const insights = this.calculateScheduleInsights(parsed.data, parsed.days);
+  const { totalShifts, reachedTarget } = summarizeShiftCounts(insights.allShifts, this.C.RULES.MAX_ALLOWED);
+  const mondayIso = getWeekMondayIso(this.el.startDate.value);
+  const weekEndIso = addDaysIso(mondayIso, 6);
+  const completed = !!(weekEndIso && todayIsoLocal() > weekEndIso);
+  content.innerHTML = `
+    <div class="summary-bar">
+      <div class="summary-card"><span class="label">שבוע של יום שני</span><span class="value">${formatIsoLocal(mondayIso)}</span></div>
+      <div class="summary-card"><span class="label">סך המשמרות</span><span class="value">${totalShifts}</span></div>
+      <div class="summary-card"><span class="label">הגיעו ל־${this.C.RULES.MAX_ALLOWED} משמרות</span><span class="value">${reachedTarget}</span></div>
+    </div>
+    <p class="subtle">${completed ? "השבוע הסתיים." : "השבוע עוד לא הסתיים — המספרים לפי הסידור שטעון עכשיו."} סיכום מצטבר בלבד, ללא פירוט אישי.</p>`;
+}
+
+function toggleWeeklySummaryPanel() {
+  const panel = this.el.weeklySummaryPanel;
+  if (!panel) return;
+  const willOpen = panel.style.display !== "block";
+  if (willOpen) this.renderWeeklySummary();
+  panel.style.display = willOpen ? "block" : "none";
+  this.el.weeklySummaryButton?.setAttribute("aria-expanded", String(willOpen));
+}
+
+function closeWeeklySummaryPanel() {
+  if (this.el.weeklySummaryPanel) this.el.weeklySummaryPanel.style.display = "none";
+  this.el.weeklySummaryButton?.setAttribute("aria-expanded", "false");
 }
 
 // ----- features/undo-redo.js -----
@@ -2613,7 +2699,8 @@ function bindToolbar() {
 function cacheDom() {
   [
     "startDate","startDateLabel","googleSheetUrl","fetchStatus","guardButtonsContainer",
-    "quickFetchButton","autoScheduleButton","saveToCloudButton","loadFromCloudButton",
+    "quickFetchButton","autoScheduleButton","saveToCloudButton","loadFromCloudButton","cloudMenuButton","cloudMenu",
+    "weeklySummaryButton","weeklySummaryPanel","weeklySummaryClose","weeklySummaryContent",
     "downloadHtmlButton","downloadMenuButton","downloadMenu","downloadImageButton","openSheetButton","btnExcelUpdate","btnExcelClear",
     "openShiftReqBtn","shiftReqPanel","shiftReqClose","shiftReqScopeWeek",
     "weekStartSelect","shiftReqGrid","statusBanner","resultsContainer",
@@ -2641,9 +2728,7 @@ function bindClick(app, el, fn) {
   });
 }
 
-function setupDownloadMenu(app) {
-  const btn = app.el.downloadMenuButton;
-  const menu = app.el.downloadMenu;
+function setupDropdownMenu(app, btn, menu, wrapSelector) {
   if (!btn || !menu) return;
   const items = () => Array.from(menu.querySelectorAll("button"));
   const openMenu = (focusFirst = false) => {
@@ -2695,7 +2780,7 @@ function setupDownloadMenu(app) {
     if (e.target.closest("button")) closeMenu();
   });
   document.addEventListener("click", (e) => {
-    if (!menu.hidden && !e.target.closest(".download-menu-wrap")) closeMenu();
+    if (!menu.hidden && !e.target.closest(wrapSelector)) closeMenu();
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !menu.hidden) closeMenu(true);
@@ -2705,7 +2790,8 @@ function setupDownloadMenu(app) {
 function bindEvents() {
   const app = this;
 
-  setupDownloadMenu(app);
+  setupDropdownMenu(app, app.el.downloadMenuButton, app.el.downloadMenu, ".download-menu-wrap");
+  setupDropdownMenu(app, app.el.cloudMenuButton, app.el.cloudMenu, ".cloud-menu-wrap");
 
   bindClick(app, app.el.autoScheduleButton, () => app.autoSchedule());
   bindClick(app, app.el.btnExcelUpdate, () => app.updateScheduleFromGrid());
@@ -2723,6 +2809,8 @@ function bindEvents() {
   bindClick(app, app.el.downloadHtmlButton, () => app.downloadHtmlTable());
   bindClick(app, app.el.downloadImageButton, () => { void app.downloadImageTable(); });
   bindClick(app, app.el.openSheetButton, () => window.open(app.C.SHEET_URL, "_blank", "noopener,noreferrer"));
+  bindClick(app, app.el.weeklySummaryButton, () => app.toggleWeeklySummaryPanel());
+  bindClick(app, app.el.weeklySummaryClose, () => app.closeWeeklySummaryPanel());
   bindClick(app, app.el.saveToCloudButton, () => app.saveToCloud());
   bindClick(app, app.el.loadFromCloudButton, () => app.loadFromCloud());
   bindClick(app, app.el.toggleGuardPickerButton, () => {
@@ -3051,6 +3139,9 @@ const App = {
   redo,
   fetchFromGoogleSheet,
   autoSchedule,
+  renderWeeklySummary,
+  toggleWeeklySummaryPanel,
+  closeWeeklySummaryPanel,
   downloadHtmlTable,
   downloadImageTable,
   askCloudPassword,

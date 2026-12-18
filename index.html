@@ -136,6 +136,9 @@ body{padding:18px 16px 28px}
 .tool-download{background:linear-gradient(145deg,#0284c7,#075985)}
 .download-menu-wrap{position:relative}
 .download-menu-wrap>.tool-btn{width:100%;height:100%}
+.cloud-menu-wrap{position:relative}
+.cloud-menu-wrap>.tool-btn{width:100%;height:100%}
+.tool-summary{background:linear-gradient(145deg,#d97706,#b45309)}
 .download-menu{
   position:absolute;top:calc(100% + 6px);right:0;z-index:40;
   width:max-content;min-width:100%;max-width:82vw;
@@ -525,8 +528,14 @@ table{width:100%;border-collapse:separate;border-spacing:0}
           </div>
         </div>
         <button type="button" id="openSheetButton" class="tool-btn tool-sheet"><span class="icon">📄</span><span>פתח גיליון</span></button>
-        <button type="button" id="saveToCloudButton" class="tool-btn tool-cloud-save"><span class="icon">☁️</span><span>שמור לענן</span></button>
-        <button type="button" id="loadFromCloudButton" class="tool-btn tool-cloud-load"><span class="icon">⬇️</span><span>משוך מהענן</span></button>
+        <div class="cloud-menu-wrap">
+          <button type="button" id="cloudMenuButton" class="tool-btn tool-cloud-save" aria-haspopup="menu" aria-expanded="false" aria-controls="cloudMenu"><span class="icon">☁️</span><span>ענן</span></button>
+          <div id="cloudMenu" class="download-menu" role="menu" aria-label="אפשרויות ענן" hidden>
+            <button type="button" id="saveToCloudButton" class="download-menu-item" role="menuitem"><span aria-hidden="true">☁️</span><span>שמור לענן</span></button>
+            <button type="button" id="loadFromCloudButton" class="download-menu-item" role="menuitem"><span aria-hidden="true">⬇️</span><span>משוך מהענן</span></button>
+          </div>
+        </div>
+        <button type="button" id="weeklySummaryButton" class="tool-btn tool-summary" aria-expanded="false" aria-controls="weeklySummaryPanel"><span class="icon">📊</span><span>סיכום שבועי</span></button>
       </div>
 
       <div class="row center" style="margin-top:14px;">
@@ -551,6 +560,14 @@ table{width:100%;border-collapse:separate;border-spacing:0}
         <div class="subtle">ברירת המחדל היא שומר אחד בכל משמרת. אפשר להגדיר 2 שומרים בכל משבצת שצריך.</div>
       </div>
 
+      <div id="weeklySummaryPanel" class="card collapsible">
+        <div class="row between">
+          <div class="label-strong">📊 סיכום שבועי</div>
+          <button id="weeklySummaryClose" type="button" class="btn btn-neutral">סגור</button>
+        </div>
+        <div id="weeklySummaryContent"></div>
+      </div>
+
       <div id="statusBanner" class="status-banner"></div>
 
       <div id="resultsContainer" class="card results-shell">
@@ -563,7 +580,7 @@ table{width:100%;border-collapse:separate;border-spacing:0}
     (function () {
       var s = document.createElement("script");
       s.type = "module";
-      s.src = location.protocol === "file:" ? "./app.bundle.js" : "./main.js?v=20261007k";
+      s.src = location.protocol === "file:" ? "./app.bundle.js" : "./main.js?v=20261218a";
       s.addEventListener("error", function () {
         console.error("guard_roster boot failed");
         var b = document.getElementById("statusBanner");
