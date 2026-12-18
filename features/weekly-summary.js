@@ -143,6 +143,16 @@ export function weekLabelToSortKey(label, now) {
   return best;
 }
 
+export function latestWeekLabel(weeks, now) {
+  let best = null;
+  let bestKey = -Infinity;
+  (weeks || []).forEach((w) => {
+    const k = weekLabelToSortKey(w, now);
+    if (k !== null && k > bestKey) { bestKey = k; best = w; }
+  });
+  return best;
+}
+
 /**
  * Display order for the tracker: fewest completions first; within equal
  * counts, the guard whose last completed week is oldest first (never = first);
@@ -162,16 +172,17 @@ export function sortTrackerForDisplay(tracker, now) {
 
 export function renderTrackerTable(tracker, currentWeekLabel) {
   const sorted = sortTrackerForDisplay(tracker);
-  let html = `<table class="summary-table tracker-table"><thead><tr><th>מס'</th><th>שומר</th><th>השלים 5</th><th>בשבועות של</th><th></th></tr></thead><tbody>`;
+  let html = `<table class="summary-table tracker-table"><thead><tr><th>מס'</th><th>שומר</th><th>השלים 5</th><th>פעם אחרונה</th><th></th></tr></thead><tbody>`;
   if (!sorted.length) {
     html += `<tr><td colspan="5">אין שומרים עדיין. הוסף שומר או ייבא מהגיליון.</td></tr>`;
   }
   sorted.forEach((entry, i) => {
     const count = entry.weeks.length;
     const rowClass = count >= 2 ? "shifts-5-count" : (count === 0 ? "low-shifts" : "");
-    const weeks = entry.weeks.length
-      ? entry.weeks.map((w) => w === currentWeekLabel ? `<strong>${this.escapeHtml(w)}</strong>` : this.escapeHtml(w)).join(", ")
-      : "—";
+    const latest = latestWeekLabel(entry.weeks);
+    const weeks = latest === null
+      ? "—"
+      : (latest === currentWeekLabel ? `<strong>${this.escapeHtml(latest)}</strong>` : this.escapeHtml(latest));
     html += `<tr class="${rowClass}" data-guard="${this.escapeHtml(entry.name)}"><td>${i + 1}</td><td>${this.escapeHtml(entry.name)}</td><td>${count}</td><td style="font-size:.82rem">${weeks}</td><td><button type="button" class="tracker-remove" data-guard="${this.escapeHtml(entry.name)}" aria-label="הסר ${this.escapeHtml(entry.name)}">✕</button></td></tr>`;
   });
   html += `</tbody></table>`;

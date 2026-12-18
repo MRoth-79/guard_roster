@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getWeekMondayIso, addDaysIso, formatIsoLocal, formatDayMonth, loadTracker, saveTracker, toggleTrackerWeek, addTrackerGuard, removeTrackerGuard, parseTrackerImport, mergeTrackerImport, weekLabelToSortKey, sortTrackerForDisplay } from "../features/weekly-summary.js";
+import { getWeekMondayIso, addDaysIso, formatIsoLocal, formatDayMonth, loadTracker, saveTracker, toggleTrackerWeek, addTrackerGuard, removeTrackerGuard, parseTrackerImport, mergeTrackerImport, weekLabelToSortKey, sortTrackerForDisplay, latestWeekLabel } from "../features/weekly-summary.js";
 
 test("getWeekMondayIso returns the Monday of the containing week", () => {
   assert.equal(getWeekMondayIso("2026-12-14"), "2026-12-14"); // Monday itself
@@ -112,4 +112,12 @@ test("sortTrackerForDisplay: fewest completions first, then oldest last week", (
   ];
   const sorted = sortTrackerForDisplay(t, now).map((e) => e.name);
   assert.deepEqual(sorted, ["מאור", "חברוני", "ישי", "שלומי", "ליאני"]);
+});
+
+test("latestWeekLabel returns the most recent week label", () => {
+  const now = new Date(2026, 11, 18);
+  assert.equal(latestWeekLabel(["26.10", "23.11", "14.12", "21.12"], now), "21.12");
+  assert.equal(latestWeekLabel(["5.10", "14.12"], now), "14.12");
+  assert.equal(latestWeekLabel(["28.12", "4.1"], now), "4.1");
+  assert.equal(latestWeekLabel([], now), null);
 });
